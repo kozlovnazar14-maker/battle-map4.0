@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <title>Адмінська карта фронту</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css"/>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet-draw/dist/leaflet.draw.css"/>
+  <style>
+    body, html { margin:0; padding:0; height:100%; }
+    #map { width:100%; height:100%; }
+    .map-control {
+      position: absolute;
+      bottom: 10px;
+      right: 10px;
+      background: white;
+      padding: 5px;
+      border-radius: 5px;
+      box-shadow: 0 0 5px rgba(0,0,0,0.3);
+    }
+  </style>
+</head>
+<body>
+  <div id="map"></div>
+  <div class="map-control">
+    <select id="basemap">
+      <option value="satellite">Супутникова</option>
+      <option value="topo">Топографічна</option>
+      <option value="osm">OpenStreetMap</option>
+    </select>
+  </div>
+
+  <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/leaflet-draw/dist/leaflet.draw.js"></script>
+  <script>
+    // Ініціалізація карти
+    let map = L.map('map').setView([49.444, 32.059], 7); // Черкаси як центр
+
+    // Базові шари
+    let layers = {
+      satellite: L.tileLayer('https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png', { attribution: 'Satellite' }),
+      topo: L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', { attribution: 'Topo' }),
+      osm: L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: 'OSM' })
+    };
+
+    layers.satellite.addTo(map);
+
+    // Перемикач карти
+    document.getElementById('basemap').addEventListener('change', function() {
+      let val = this.value;
+      map.eachLayer(l => map.removeLayer(l));
+      layers[val].addTo(map);
+    });
+
+    // Панель інструментів для малювання
+    let drawnItems = new L.FeatureGroup();
+    map.addLayer(drawnItems);
+
+    let drawControl = new L.Control.Draw({
+      edit: { featureGroup: drawnItems },
+      draw: {
+        polygon: true,
+        polyline: true,
+        rectangle: true,
+        circle: false,
+        marker: true
+      }
+    });
+    map.addControl(drawControl);
+
+    // Подія додавання об'єктів
+    map.on(L.Draw.Event.CREATED, function (e) {
+      let layer = e.layer;
+      drawnItems.addLayer(layer);
+
+      // Тут можна прикріпити дані (текст, фото, відео)
+      layer.bindPopup("Редагуй контент тут: текст/відео/фото");
+      
+      // Збереження змін у JSON (для користувацької карти)
+      saveData();
+    });
+
+    // Функція збереження
+    function saveData() {
+      let data = [];
+      drawnItems.eachLayer(layer => {
+        data.push(layer.toGeoJSON());
+      });
+      localStorage.setItem("mapData", JSON.stringify(data));
+      console.log("Збережено:", data);
+    }
+
+    // Іконка олівця для тимчасового малювання
+    let paintMode = false;
+    let canvasLayer;
+    let paintButton = L.control({position: 'topleft'});
+    paintButton.onAdd = function(map) {
+      let btn = L.DomUtil.create('button', '');
+      btn.innerHTML = "✏️";
+      btn.style.background = "white";
+      btn.style.padding = "5px";
+      btn.onclick = () => togglePaint();
+      return btn;
+    };
+    paintButton.addTo(map);
+
+    function togglePaint() {
+      if (!paintMode) {
+        paintMode = true;
+        canvasLayer = L.tileLayer.canvas();
+        alert("Режим малювання увімкнено. Закрий щоб очистити.");
+      } else {
+        paintMode = false;
+        if (canvasLayer) map.removeLayer(canvasLayer);
+        alert("Малювання очищено.");
+      }
+    }
+  </script>
+</body>
+</html>
